@@ -41,6 +41,15 @@ export function CVEDetailDrawer({
   const description = details.find(({ detail }) => detail?.description);
   // the other ids of this vulnerability, from every tool, without repeats
   const otherIds = [...new Set(details.flatMap(({ detail }) => detail?.aliases ?? []))];
+  // only the tools that gave CVSS scores or an advisory for this package are listed
+  const withCvss = byTool.flatMap(({ tool, fix }) => (fix?.cvss?.length ? [{ tool, cvss: fix.cvss }] : []));
+  const withAdvisory = byTool.flatMap(({ tool, fix }) => (fix?.url ? [{ tool, url: fix.url }] : []));
+  // the other packages this CVE is reported on, by any tool: one row per tool and package
+  const elsewhere = tools.flatMap(tool =>
+    Object.entries(packageFixesByTool[tool] ?? {})
+      .filter(([other, byCve]) => other !== pkg && byCve[cveId])
+      .map(([other, byCve]) => ({ tool, pkg: other, fix: byCve[cveId] })),
+  );
 
   return (
     <>
@@ -150,45 +159,79 @@ export function CVEDetailDrawer({
           </section>
 
           <section>
+            <h3 className="text-body-sm font-semibold text-foreground mb-3">Also reported on</h3>
+            {elsewhere.length === 0 ? (
+              <p className="text-caption text-foreground-subtle">No other package reports this CVE.</p>
+            ) : (
+              <table className="w-full text-body-sm">
+                <thead>
+                  <tr className="text-label font-medium text-foreground-subtle text-left">
+                    <th scope="col" className="pb-2 font-medium">Tool</th>
+                    <th scope="col" className="pb-2 font-medium">Package</th>
+                    <th scope="col" className="pb-2 font-medium">Severity</th>
+                    <th scope="col" className="pb-2 font-medium">Fix</th>
+                    <th scope="col" className="pb-2 font-medium">Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {elsewhere.map(({ tool, pkg: other, fix }) => {
+                    const severity = [fix.severity ? fix.severity.toUpperCase() : undefined, fix.score?.toFixed(1)]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <tr key={`${tool}-${other}`} className="border-t border-border-subtle">
+                        <th scope="row" className="py-2 pr-3 text-left font-medium text-foreground capitalize">
+                          <span className="flex items-center gap-2">
+                            <span aria-hidden className="inline-block w-2 h-2 rounded-full" style={{ background: toolColors[tool] }} />
+                            {tool}
+                          </span>
+                        </th>
+                        <td className="py-2 pr-3 font-mono text-caption break-all">{other}</td>
+                        <td className="py-2 pr-3 tabular-nums">{severity || MISSING}</td>
+                        <td className="py-2 pr-3">{packageFixText(fix) ?? MISSING}</td>
+                        <td className="py-2">{fix.source ?? MISSING}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section>
             <h3 className="text-body-sm font-semibold text-foreground mb-3">CVSS</h3>
-            {byTool.map(({ tool, fix }) => (
+            {withCvss.length === 0 && <p className="text-caption text-foreground-subtle">{NOT_REPORTED}</p>}
+            {withCvss.map(({ tool, cvss }) => (
               <div key={tool} className="mb-3">
                 <p className="text-body-sm font-medium text-foreground capitalize">{tool}</p>
-                {!fix?.cvss?.length ? (
-                  <p className="text-caption text-foreground-subtle">{MISSING}</p>
-                ) : (
-                  <ul className="mt-1 flex flex-col gap-2">
-                    {fix.cvss.map((c, i) => (
-                      <li key={i} className="text-caption text-foreground-muted">
-                        <span className="font-medium text-foreground">{c.source ?? 'source not given'}</span>
-                        {c.version && ` · v${c.version}`}
-                        {c.score !== undefined && ` · ${c.score.toFixed(1)}`}
-                        {c.vector && <code className="block font-mono break-all text-foreground-subtle">{c.vector}</code>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ul className="mt-1 flex flex-col gap-2">
+                  {cvss.map((c, i) => (
+                    <li key={i} className="text-caption text-foreground-muted">
+                      <span className="font-medium text-foreground">{c.source ?? 'source not given'}</span>
+                      {c.version && ` · v${c.version}`}
+                      {c.score !== undefined && ` · ${c.score.toFixed(1)}`}
+                      {c.vector && <code className="block font-mono break-all text-foreground-subtle">{c.vector}</code>}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </section>
 
           <section>
             <h3 className="text-body-sm font-semibold text-foreground mb-3">Advisory</h3>
-            {byTool.map(({ tool, fix }) => (
+            {withAdvisory.length === 0 && <p className="text-caption text-foreground-subtle">{NOT_REPORTED}</p>}
+            {withAdvisory.map(({ tool, url }) => (
               <div key={tool} className="mb-3">
                 <p className="text-body-sm font-medium text-foreground capitalize">{tool}</p>
-                {!fix?.url ? (
-                  <p className="text-caption text-foreground-subtle">{MISSING}</p>
-                ) : (
-                  <a
-                    href={fix.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-caption text-primary-fg hover:underline break-all"
-                  >
-                    {fix.url}
-                  </a>
-                )}
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-caption text-primary-fg hover:underline break-all"
+                >
+                  {url}
+                </a>
               </div>
             ))}
           </section>

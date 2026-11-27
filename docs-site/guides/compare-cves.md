@@ -82,8 +82,9 @@ Click an ID to open its details in a side panel. The panel has one table for all
 - **By tool**: the severity, score, fix and source each report gives. The fix reads `fixed in <version>`, `no fix`, `will not fix`, `fix deferred` or `fix unknown`. A field the report does not have reads "not reported", and a scanner may give no score for a vulnerability another scanner scores.
 - **Description**, with the report it came from.
 - **Other IDs**: the aliases the scanners give, such as the CVE behind a GitHub advisory. A CVE ID links to NVD.
-- **CVSS**: every score a report gives, with its source, version and vector.
-- **Advisory**: each report's primary link.
+- **CVSS**: every score a report gives, with its source, version and vector. Reports that give none are not listed.
+- **Advisory**: each report's primary link. Reports without one are not listed.
+- **Also reported on**: the other packages the same CVE is reported on, by any of the reports, with each match's own severity, fix and source.
 
 Close the panel with the **×** button, a click outside it, or Escape.
 

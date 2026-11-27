@@ -76,20 +76,21 @@ describe('CVEDetailDrawer', () => {
     expect(screen.getByRole('link', { name: 'CVE-2022-41723' })).toHaveAttribute('href', 'https://nvd.nist.gov/vuln/detail/CVE-2022-41723');
   });
 
-  test('shows only the opened package: each tool\'s match on it, and nothing from the CVE\'s other packages', () => {
+  test('the By tool table shows only the opened package: each tool\'s match on it', () => {
     renderDrawer(undefined, {
       'grype (CDX)': { [PKG]: { 'CVE-2025-9': pypi }, 'deb/ubuntu/python3-pypdf@4.0.2-1': { 'CVE-2025-9': deb } },
       'grype (SPDX)': { 'deb/ubuntu/python3-pypdf@4.0.2-1': { 'CVE-2025-9': deb } },
     }, ['grype (CDX)', 'grype (SPDX)']);
 
-    const cdxRow = screen.getByRole('rowheader', { name: 'grype (CDX)' }).closest('tr') as HTMLElement;
+    const byTool = screen.getByRole('heading', { name: /^By tool/ }).closest('section') as HTMLElement;
+    const cdxRow = within(byTool).getByRole('rowheader', { name: 'grype (CDX)' }).closest('tr') as HTMLElement;
     expect(cellsOf(cdxRow)).toEqual(['HIGH', '8.7', 'fixed in 6.18.1', 'github:language:python']);
 
     // SPDX found the CVE on the Debian package, not on this one
-    const spdxRow = screen.getByRole('rowheader', { name: 'grype (SPDX)' }).closest('tr') as HTMLElement;
+    const spdxRow = within(byTool).getByRole('rowheader', { name: 'grype (SPDX)' }).closest('tr') as HTMLElement;
     expect(cellsOf(spdxRow)).toEqual(['—', '—', '—', '—']);
-    expect(screen.queryByText('ubuntu:distro:ubuntu:24.04')).not.toBeInTheDocument();
-    expect(screen.queryByText('MEDIUM')).not.toBeInTheDocument();
+    expect(within(byTool).queryByText('ubuntu:distro:ubuntu:24.04')).not.toBeInTheDocument();
+    expect(within(byTool).queryByText('MEDIUM')).not.toBeInTheDocument();
   });
 
   test('shows the CVSS and advisory of the package\'s own match', () => {
@@ -114,6 +115,58 @@ describe('CVEDetailDrawer', () => {
 
     const row = screen.getByRole('rowheader', { name: 'grype (CDX)' }).closest('tr') as HTMLElement;
     expect(cellsOf(row)).toEqual(['—', '—', 'fixed in 6.18.1', '—']);
+  });
+
+  test('lists only the tools that gave CVSS or an advisory for the package', () => {
+    renderDrawer(undefined, {
+      'grype (CDX)': { [PKG]: { 'CVE-2025-9': pypi } },
+      'trivy (CDX)': { [PKG]: { 'CVE-2025-9': { status: 'not_fixed', fixedVersions: [], severity: 'low' } } },
+    });
+
+    const cvss = screen.getByRole('heading', { name: 'CVSS' }).closest('section') as HTMLElement;
+    expect(within(cvss).getByText('grype (CDX)')).toBeInTheDocument();
+    expect(within(cvss).queryByText('trivy (CDX)')).not.toBeInTheDocument();
+    expect(within(cvss).queryByText('—')).not.toBeInTheDocument();
+
+    const advisory = screen.getByRole('heading', { name: 'Advisory' }).closest('section') as HTMLElement;
+    expect(within(advisory).getByText('grype (CDX)')).toBeInTheDocument();
+    expect(within(advisory).queryByText('trivy (CDX)')).not.toBeInTheDocument();
+  });
+
+  test('says not reported when no tool gave CVSS or an advisory', () => {
+    renderDrawer(undefined, {
+      'grype (CDX)': { [PKG]: { 'CVE-2025-9': { status: 'not_fixed', fixedVersions: [], severity: 'low' } } },
+    });
+
+    const cvss = screen.getByRole('heading', { name: 'CVSS' }).closest('section') as HTMLElement;
+    expect(within(cvss).getByText('not reported')).toBeInTheDocument();
+    expect(within(cvss).queryByText('grype (CDX)')).not.toBeInTheDocument();
+  });
+
+  test('lists the other packages the CVE is reported on, by any tool, with each match\'s own severity and fix', () => {
+    const debPackage = 'deb/ubuntu/python3-pypdf@4.0.2-1';
+    renderDrawer(undefined, {
+      'grype (CDX)': { [PKG]: { 'CVE-2025-9': pypi }, [debPackage]: { 'CVE-2025-9': deb } },
+      'trivy (CDX)': { [debPackage]: { 'CVE-2025-9': deb } },
+    });
+
+    const elsewhere = screen.getByRole('heading', { name: 'Also reported on' }).closest('section') as HTMLElement;
+    const rows = within(elsewhere).getAllByRole('rowheader').map(header => header.closest('tr') as HTMLElement);
+    expect(rows.map(cellsOf)).toEqual([
+      [debPackage, 'MEDIUM', 'no fix', 'ubuntu:distro:ubuntu:24.04'],
+      [debPackage, 'MEDIUM', 'no fix', 'ubuntu:distro:ubuntu:24.04'],
+    ]);
+    // the package the drawer was opened from is not repeated here
+    expect(within(elsewhere).queryByText(PKG)).not.toBeInTheDocument();
+  });
+
+  test('says so when no other package reports the CVE', () => {
+    renderDrawer(undefined, {
+      'grype (CDX)': { [PKG]: { 'CVE-2025-9': pypi } },
+    });
+
+    const elsewhere = screen.getByRole('heading', { name: 'Also reported on' }).closest('section') as HTMLElement;
+    expect(within(elsewhere).getByText('No other package reports this CVE.')).toBeInTheDocument();
   });
 
   test('closes on the close button, the overlay and Escape', () => {
