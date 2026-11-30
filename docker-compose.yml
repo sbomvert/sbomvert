@@ -75,7 +75,7 @@ services:
   postgres:
     profiles: [auth]
     container_name: postgres-dev
-    image: postgres:18.4
+    image: postgres:19.0
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-sbomvert}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-sbomvert}
