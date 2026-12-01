@@ -15,6 +15,7 @@ export type ToolConfig = {
   find_cves: boolean;
   // the producer whose SBOM this scanner reads, when not its own
   sbom_from?: string;
+  unselected_by_default?: boolean;
 };
 
 export const TrivyConfig: ToolConfig = {
@@ -33,6 +34,7 @@ export const DockerScoutConfig: ToolConfig = {
   supports_cyclonedx: true,
   scan_sbom: true,
   find_cves: true,
+  unselected_by_default: true,
 };
 
 export const SyftConfig: ToolConfig = {
@@ -93,8 +95,7 @@ export type SupportedToolsType = {
 export const SupportedTools: SupportedToolsType = {
   // not Microsoft's sbom-tool (needs a Docker daemon) nor Google Artifact Analysis (needs GCP)
   producers: [TrivyConfig, SyftConfig, DockerScoutConfig, AmazonConfig, OsvConfig, CdxgenConfig],
-  // not scout: its reports have no parser yet (vuln/vulnutils.ts VULN_EXTRACTORS)
-  consumers: [TrivyConfig, GrypeConfig],
+  consumers: [TrivyConfig, GrypeConfig, DockerScoutConfig],
 };
 
 // The scanner reads the SBOM of this producer (grype reads syft's).

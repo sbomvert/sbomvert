@@ -41,8 +41,9 @@ decided per SBOM; an rpm's distro isn't known. It lists no language packages.
 
 Packages, versions, purls, hashes, the supplier, the declared license, files, dependencies, the OS and the image cross
 over. What has no place in the other format is dropped: on the SPDX side mainly other relationships, the download
-location, the copyright text and annotations; on the CycloneDX side the properties of language packages, nested
-components and evidence. A CycloneDX license list becomes a single SPDX expression.
+location, the copyright text and annotations; on the CycloneDX side the properties of language packages and evidence.
+Nested packages are translated as packages of their own, written at the top level (CycloneDX nesting is not kept);
+the files nested under a package stay with it. A CycloneDX license list becomes a single SPDX expression.
 
 ## Outside the translation
 

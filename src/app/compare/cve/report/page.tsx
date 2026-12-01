@@ -4,14 +4,15 @@ import { useArtifactStore } from '@/store/useArtifactStore';
 import { useRouter } from 'next/navigation';
 import { CVEReport, loadCVEsForImage } from '@/lib/vuln/vulnLoader';
 import { toolColor } from '@/lib/utils';
-import { getUniqueCVEs, getVulnerablePackages, buildPackageRows } from '@/lib/vuln/cveSummary';
+import { getUniqueCVEs, getVulnerablePackages, buildPackageRows, countPackagesPerCve, countPackageCvePairs, countRepeated } from '@/lib/vuln/cveSummary';
 import { LoadingSpinner } from '@/components/spinner/LoadingSpinner';
 import { CVEToolSelector } from '@/components/hoc/CVEToolSelector/CVEToolSelector';
-import { CVEStatCard } from '@/components/hoc/CVEStatCard/cveStatCard';
+import { CVEToolSummaryTable } from '@/components/hoc/CVEToolSummaryTable/CVEToolSummaryTable';
 import { HorizontalStrip } from '@/components/horizontalStrip/HorizontalStrip';
 import { ViewSwitch } from '@/components/viewSwitch/ViewSwitch';
 import { BackButton } from '@/components/button/BackButton';
 import { PackageTableRow } from '@/components/hoc/CVEPackageTableRow/CVEPackageTableRow';
+import { CVEDetailDrawer } from '@/components/hoc/CVEDetailDrawer/CVEDetailDrawer';
 import { PageTitle } from '@/components/Title/Title';
 import { Card } from '@/components/card/Card';
 import { SearchBar } from '@/components/searchbar/SearchBar';
@@ -29,6 +30,8 @@ export default function CVEPage() {
   const [search, setSearch]                 = useState('');
   const [expandedRows, setExpandedRows]     = useState<Set<string>>(new Set());
   const [filterExclusive, setFilterExclusive] = useState<string | null>(null);
+  // the CVE, and the package it was opened from, whose details are open in the side panel
+  const [selectedCve, setSelectedCve] = useState<{ cveId: string; pkg: string } | null>(null);
 
   useEffect(() => {
     if (!selectedImage) { router.replace('/compare'); return; }
@@ -46,17 +49,31 @@ export default function CVEPage() {
   const globalUniqueCVEs  = useMemo(() => getUniqueCVEs(cves, activeTools), [cves, activeTools]);
   const globalVulnPackages = useMemo(() => getVulnerablePackages(cves, activeTools), [cves, activeTools]);
 
+  // per tool: how many packages each CVE is reported on
+  const cveSharing = useMemo(() => countPackagesPerCve(cves, activeTools), [cves, activeTools]);
+
   const perToolStats = useMemo(() =>
     activeTools.map(tool => ({
       tool,
-      totalVulns:          cves[tool]?.totalCVEs ?? 0,
+      totalVulns:          countPackageCvePairs(cves[tool]),
       uniqueVulns:         new Set(cves[tool]?.cves ?? []).size,
       vulnerablePackages:  Object.values(cves[tool]?.vulns_by_package ?? {}).filter(a => a.length > 0).length,
+      repeatedCves:        countRepeated(cveSharing[tool] ?? new Map()),
     })),
-    [cves, activeTools]
+    [cves, activeTools, cveSharing]
   );
 
   const packageRows = useMemo(() => buildPackageRows(cves, activeTools), [cves, activeTools]);
+  // per tool: what the scanner said about each CVE (empty for reports stored before that was kept)
+  const detailsByTool = useMemo(
+    () => Object.fromEntries(activeTools.map(tool => [tool, cves[tool]?.cveDetails ?? {}])),
+    [cves, activeTools]
+  );
+  // per tool: the fix on each package, for each CVE (empty for reports stored before that was kept)
+  const packageFixesByTool = useMemo(
+    () => Object.fromEntries(activeTools.map(tool => [tool, cves[tool]?.packageFixes ?? {}])),
+    [cves, activeTools]
+  );
 
   const exclusiveCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -98,7 +115,8 @@ export default function CVEPage() {
     'Vulnerable packages':  globalVulnPackages.size.toString(),
   };
 
-  const thClass = 'text-left py-3 px-4 text-label font-semibold text-foreground-muted uppercase tracking-wider';
+  // the same header as the SBOM comparison table
+  const thClass = 'text-left py-3 px-4 font-semibold text-foreground';
 
   return (
     <>
@@ -128,15 +146,13 @@ export default function CVEPage() {
           {viewMode === 'summary' && (
             <section className="space-y-4">
               <h2 className="text-heading-sm text-foreground">Per-tool breakdown</h2>
-              <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(activeTools.length, 3)}, 1fr)` }}>
-                {perToolStats.map(({ tool, totalVulns, uniqueVulns, vulnerablePackages }) => (
-                  <CVEStatCard
-                    key={tool} tool={tool} color={toolColors[tool]}
-                    totalVulns={totalVulns} uniqueVulns={uniqueVulns}
-                    vulnerablePackages={vulnerablePackages} globalUnique={globalUniqueCVEs.size}
-                  />
-                ))}
-              </div>
+              <CVEToolSummaryTable
+                totalCVEs={globalUniqueCVEs.size}
+                rows={perToolStats.map(({ tool, totalVulns, uniqueVulns, vulnerablePackages, repeatedCves }) => ({
+                  tool, color: toolColors[tool], total: totalVulns, unique: uniqueVulns,
+                  packages: vulnerablePackages, repeated: repeatedCves,
+                }))}
+              />
 
               <Card className="shadow-panel border border-border-subtle p-card-p">
                 <h3 className="text-body-sm font-semibold text-foreground-muted mb-4">
@@ -163,7 +179,7 @@ export default function CVEPage() {
                 <SearchBar
                   value={search}
                   onChange={setSearch}
-                  placeholder="Search packages…"
+                  placeholder="Search packages"
                   className="mb-0 flex-1 max-w-sm w-full"
                   iconClassName="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-subtle"
                   size={16}
@@ -190,11 +206,12 @@ export default function CVEPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-body-sm">
                     <thead>
-                      <tr className="bg-surface-alt border-b border-border">
+                      <tr className="border-b border-border">
                         <th className={thClass}>Package</th>
-                        <th className={thClass}>Status</th>
+                        <th className={thClass}>Type</th>
+                        <th className={`${thClass} w-px whitespace-nowrap`}>Status</th>
                         {activeTools.map(tool => (
-                          <th key={tool} className="text-center py-3 px-4 text-label font-semibold uppercase tracking-wider text-foreground-muted">
+                          <th key={tool} className="text-center py-3 px-4 font-semibold text-foreground capitalize">
                             {/* the tool's colour is the dot: as text it is too dark on the dark theme */}
                             <span aria-hidden className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: toolColors[tool] }} />
                             {tool}
@@ -206,14 +223,14 @@ export default function CVEPage() {
                     <tbody>
                       {filteredRows.length === 0 ? (
                         <tr>
-                          <td colSpan={2 + activeTools.length + (activeTools.length === 2 ? 1 : 0)} className="py-12 text-center text-foreground-muted text-body-sm">
+                          <td colSpan={3 + activeTools.length + (activeTools.length === 2 ? 1 : 0)} className="py-12 text-center text-foreground-muted text-body-sm">
                             No packages match your filter.
                           </td>
                         </tr>
                       ) : (
                         filteredRows.map(row => (
                           <PackageTableRow
-                            key={row.pkg} row={row} tools={activeTools} toolColors={toolColors}
+                            key={row.pkg} row={row} tools={activeTools} toolColors={toolColors} cveDetails={detailsByTool} packageFixes={packageFixesByTool} onSelectCve={(cveId, pkg) => setSelectedCve({ cveId, pkg })}
                             isExpanded={expandedRows.has(row.pkg)}
                             onToggle={() => setExpandedRows(prev => {
                               const next = new Set(prev);
@@ -230,6 +247,17 @@ export default function CVEPage() {
             </section>
           )}
         </>
+      )}
+      {selectedCve && (
+        <CVEDetailDrawer
+          cveId={selectedCve.cveId}
+          pkg={selectedCve.pkg}
+          tools={activeTools}
+          toolColors={toolColors}
+          detailsByTool={detailsByTool}
+          packageFixesByTool={packageFixesByTool}
+          onClose={() => setSelectedCve(null)}
+        />
       )}
     </>
   );
