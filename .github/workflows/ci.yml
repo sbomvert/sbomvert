@@ -21,7 +21,7 @@ jobs:
         with:
           languages: javascript
 
-      - uses: github/codeql-action/autobuild@fddeee1a7ece751b577e409a89057319e3172939 # v4
+      - uses: github/codeql-action/autobuild@7bac640ac6f64ac363059485c29a32930e1abf66 # v4
 
       - uses: github/codeql-action/analyze@fddeee1a7ece751b577e409a89057319e3172939 # v4
 
