@@ -1,6 +1,6 @@
 # Scan worker: runs SBOM/CVE tools for the scan queue
 
-FROM node:22-alpine
+FROM node:25-alpine
 
 ARG SYFT_VERSION=v1.54.1
 ARG GRYPE_VERSION=v0.120.1
