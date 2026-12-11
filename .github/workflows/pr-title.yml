@@ -1,0 +1,22 @@
+name: PR title
+
+# PRs are squash-merged, so the title becomes the commit on main, and git-cliff (cliff.toml) builds the release
+# notes from those commits, skipping any that are not conventional. This fails until the title is one:
+#   type(optional scope)!: description    e.g. `fix(api): ...`, `feat!: ...`, `chore(deps): ...`
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  conventional:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ ! "$TITLE" =~ ^(feat|fix|docs|refactor|perf|test|build|ci|chore|revert)(\([^\)]+\))?!?:\ .+ ]]; then
+            echo "::error::PR title \"$TITLE\" is not a conventional commit, e.g. \"fix(api): ...\" (types: feat fix docs refactor perf test build ci chore revert)"
+            exit 1
+          fi
