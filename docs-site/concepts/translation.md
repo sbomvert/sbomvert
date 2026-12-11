@@ -117,7 +117,7 @@ Translation can only carry what the original tool wrote down. It never makes inf
 
 - **Missing details stay missing.** Translating a Scout SBOM, which has only the major Debian release, into Syft's form cannot produce Syft's full `debian-13.7`. Lowercased Go module paths cannot get their original case back.
 - **Extra packages stay.** A Scout SBOM turned into Syft's form keeps Scout's separate source packages, so it has more packages than Syft would list.
-- **Some fields have no place in the other format** and are dropped. On the SPDX side these are mainly non-`DEPENDS_ON` relationships, download location, copyright text and annotations. On the CycloneDX side they are the properties of language packages, nested components and evidence.
+- **Some fields have no place in the other format** and are dropped. On the SPDX side these are mainly non-`DEPENDS_ON` relationships, download location, copyright text and annotations. On the CycloneDX side they are the properties of language packages and evidence. Nested packages are translated as packages of their own, written at the top level; the files nested under a package stay with it.
 - **Different scans stay different.** If two tools scanned different architectures, translation cannot reconcile their packages.
 
 The full list, per tool, is in [Translation limitations](https://github.com/sbomvert/sbomvert/blob/main/TRANSLATION_LIMITATIONS.md).
