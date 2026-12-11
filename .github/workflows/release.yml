@@ -59,3 +59,27 @@ jobs:
           sed -i "s/appVersion: .*/appVersion: \"${{ steps.tag.outputs.TAG }}\"/" charts/sbomvert/Chart.yaml
           helm package charts/sbomvert --version ${{ steps.tag.outputs.TAG }} --app-version ${{ steps.tag.outputs.TAG }}
           helm push sbomvert-${{ steps.tag.outputs.TAG }}.tgz oci://ghcr.io/sbomvert/charts
+
+  release-notes:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        id: notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --current --strip header
+        env:
+          OUTPUT: RELEASE_NOTES.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --verify-tag --notes-file RELEASE_NOTES.md $([[ "$TAG" == *-* ]] && echo --prerelease)
