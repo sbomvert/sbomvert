@@ -41,6 +41,7 @@ const config = [
   },
   {
     files: ["**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
