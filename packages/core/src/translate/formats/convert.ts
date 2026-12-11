@@ -73,7 +73,7 @@ export function spdxToCycloneDx({ doc, packages }: CanonicalDocument<SpdxDocumen
     if (r.relationshipType !== 'DEPENDS_ON' || !ids.has(r.spdxElementId) || !ids.has(r.relatedSpdxElement)) continue;
     dependsOn.set(r.spdxElementId, [...(dependsOn.get(r.spdxElementId) ?? []), r.relatedSpdxElement]);
   }
-  const bom = {
+  const bom: CycloneDxBom = {
     bomFormat: 'CycloneDX',
     specVersion: '1.6',
     version: 1,
@@ -84,7 +84,7 @@ export function spdxToCycloneDx({ doc, packages }: CanonicalDocument<SpdxDocumen
     },
     components: [],
     ...(dependsOn.size && { dependencies: [...dependsOn].map(([ref, refs]) => ({ ref, dependsOn: refs })) }),
-  } as unknown as CycloneDxBom;
+  };
   return { doc: bom, packages: entries };
 }
 
