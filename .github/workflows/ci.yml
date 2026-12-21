@@ -23,7 +23,7 @@ jobs:
 
       - uses: github/codeql-action/autobuild@fddeee1a7ece751b577e409a89057319e3172939 # v4
 
-      - uses: github/codeql-action/analyze@fddeee1a7ece751b577e409a89057319e3172939 # v4
+      - uses: github/codeql-action/analyze@ae92842b0e1a71cb1096410484456aebdbfe6541 # v4
 
   test:
     runs-on: ubuntu-latest
